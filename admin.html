@@ -1,0 +1,367 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eventora | Admin Dashboard</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#f4f6fb;color:#172033}
+button{cursor:pointer;border:0;border-radius:7px;padding:11px 17px;font-weight:bold}
+.login-box{background:white;width:100%;max-width:420px;padding:35px;border-radius:15px;box-shadow:0 10px 35px #0002;margin:100px auto}
+.logo{font-size:28px;font-weight:bold;color:#3157d5;text-align:center;margin-bottom:22px}
+h2{margin-bottom:15px}
+label{display:block;font-weight:bold;margin:13px 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:7px;font-size:15px}
+.primary{background:#3157d5;color:white}
+.danger{background:#dc3545;color:white}
+.secondary{background:#e8edff;color:#3157d5}
+#message{margin-top:15px;color:#d33;text-align:center}
+#app{display:none}
+header{background:#17233d;color:white;padding:17px 5%;display:flex;justify-content:space-between;align-items:center;gap:15px}
+header h2{margin:0}
+header button{background:#dc3545;color:white}
+.container{max-width:1150px;margin:30px auto;padding:0 18px}
+.welcome{margin-bottom:22px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:18px;margin-bottom:28px}
+.stat,.panel{background:white;padding:22px;border-radius:12px;box-shadow:0 3px 15px #0000000b}
+.stat h3{color:#777;font-size:14px;margin-bottom:12px}
+.stat strong{font-size:30px;color:#3157d5}
+.panel{margin-bottom:22px}
+.panel h2{font-size:20px}
+.event-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.event-form button{grid-column:1/-1}
+.event-card{border:1px solid #eee;border-radius:9px;padding:15px;margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.event-card p{color:#777;font-size:13px;margin-top:6px}
+.registration{border:1px solid #eee;border-radius:9px;padding:15px;margin-top:12px;overflow-wrap:anywhere}
+.registration p{margin-top:7px;color:#555;font-size:14px}
+.empty{color:#888;padding:15px 0}
+@media(max-width:600px){
+ header{padding:15px;flex-wrap:wrap}
+ .container{margin:20px auto}
+ .event-card{align-items:flex-start;flex-direction:column}
+}
+</style>
+</head>
+
+<body>
+
+<div id="loginSection" class="login-box">
+    <div class="logo">✦ eventora</div>
+    <h2 style="text-align:center">Admin Login</h2>
+    <p style="text-align:center;color:#777">Sign in to manage Eventora</p>
+
+    <form id="loginForm">
+        <label>Email Address</label>
+        <input type="email" id="email" placeholder="Enter admin email" required>
+
+        <label>Password</label>
+        <input type="password" id="password" placeholder="Enter password" required>
+
+        <button class="primary" type="submit" id="loginButton" style="width:100%;margin-top:20px">
+            Login to Dashboard
+        </button>
+    </form>
+    <p id="message"></p>
+</div>
+
+<div id="app">
+    <header>
+        <h2>✦ eventora Admin</h2>
+        <button onclick="logoutAdmin()">Logout</button>
+    </header>
+
+    <main class="container">
+        <div class="welcome">
+            <h2>Welcome, Admin!</h2>
+            <p>Manage your events and participant registrations.</p>
+        </div>
+
+        <div class="stats">
+            <div class="stat">
+                <h3>Total Events</h3>
+                <strong id="eventCount">0</strong>
+            </div>
+            <div class="stat">
+                <h3>Total Registrations</h3>
+                <strong id="registrationCount">0</strong>
+            </div>
+        </div>
+
+        <section class="panel">
+            <h2>Add New Event</h2>
+            <form id="eventForm" class="event-form">
+                <input id="eventTitle" placeholder="Event name" required>
+                <select id="eventCategory" required>
+                    <option value="">Select category</option>
+                    <option>Technology</option>
+                    <option>Music</option>
+                    <option>Business</option>
+                    <option>Lifestyle</option>
+                    <option>Education</option>
+                    <option>Other</option>
+                </select>
+                <input id="eventDate" type="date" required>
+                <input id="eventTime" placeholder="Time (e.g. 10:00 AM)" required>
+                <input id="eventLocation" placeholder="Location" required>
+                <input id="eventPrice" type="number" min="0" placeholder="Price (₹)" required>
+                <input id="eventImage" type="url" placeholder="Image URL (optional)">
+                <button class="primary" type="submit" id="addEventButton">Add Event</button>
+            </form>
+            <p id="eventMessage"></p>
+        </section>
+
+        <section class="panel">
+            <h2>Manage Events</h2>
+            <div id="eventList"><p class="empty">Loading events...</p></div>
+        </section>
+
+        <section class="panel">
+            <h2>Participant Registrations</h2>
+            <div id="registrationList"><p class="empty">Loading registrations...</p></div>
+        </section>
+    </main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+    apiKey: "AIzaSyDd7DOr-tFkMzT-nU8jrb1Rt-dGQlnIE9E",
+    authDomain: "eventora-d2579.firebaseapp.com",
+    projectId: "eventora-d2579",
+    storageBucket: "eventora-d2579.firebasestorage.app",
+    messagingSenderId: "813002244010",
+    appId: "1:813002244010:web:a4e5030ca92138366e75d3"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const loginSection = document.getElementById("loginSection");
+const app = document.getElementById("app");
+const message = document.getElementById("message");
+
+let currentAdmin = false;
+
+function showDashboard() {
+    loginSection.style.display = "none";
+    app.style.display = "block";
+    loadDashboard();
+}
+
+async function verifyAdmin(user) {
+    if (!user) {
+        currentAdmin = false;
+        app.style.display = "none";
+        loginSection.style.display = "block";
+        return;
+    }
+
+    try {
+        const adminDoc = await db.collection("admins").doc(user.uid).get();
+
+        if (adminDoc.exists && adminDoc.data().role === "admin") {
+            currentAdmin = true;
+            showDashboard();
+        } else {
+            currentAdmin = false;
+            await auth.signOut();
+            loginSection.style.display = "block";
+            message.textContent = "You do not have admin permission.";
+        }
+    } catch (error) {
+        currentAdmin = false;
+        loginSection.style.display = "block";
+        message.textContent = "Could not verify admin: " + error.message;
+    }
+}
+
+document.getElementById("loginForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const button = document.getElementById("loginButton");
+    button.disabled = true;
+    message.style.color = "#3157d5";
+    message.textContent = "Checking login...";
+
+    try {
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        const result = await auth.signInWithEmailAndPassword(email, password);
+        await verifyAdmin(result.user);
+    } catch (error) {
+        message.style.color = "#d33";
+        message.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
+});
+
+async function loadDashboard() {
+    if (!currentAdmin) return;
+    await Promise.all([loadEvents(), loadRegistrations()]);
+}
+
+async function loadEvents() {
+    const list = document.getElementById("eventList");
+    list.textContent = "Loading events...";
+
+    try {
+        const snapshot = await db.collection("events").get();
+        document.getElementById("eventCount").textContent = snapshot.size;
+        list.replaceChildren();
+
+        if (snapshot.empty) {
+            list.textContent = "No events found.";
+            return;
+        }
+
+        snapshot.forEach(doc => {
+            const data = doc.data();
+            const card = document.createElement("div");
+            card.className = "event-card";
+
+            const details = document.createElement("div");
+            const title = document.createElement("strong");
+            title.textContent = data.title || "Untitled Event";
+
+            const info = document.createElement("p");
+            info.textContent =
+                (data.category || "Event") + " | " +
+                (data.date || "Date not set") + " | " +
+                (data.location || "Location not set");
+
+            details.append(title, info);
+
+            const deleteButton = document.createElement("button");
+            deleteButton.className = "danger";
+            deleteButton.textContent = "Delete";
+            deleteButton.addEventListener("click", () => deleteEvent(doc.id));
+
+            card.append(details, deleteButton);
+            list.appendChild(card);
+        });
+    } catch (error) {
+        list.textContent = "Could not load events: " + error.message;
+    }
+}
+
+document.getElementById("eventForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    if (!currentAdmin) return;
+
+    const button = document.getElementById("addEventButton");
+    const status = document.getElementById("eventMessage");
+    button.disabled = true;
+    status.textContent = "Adding event...";
+
+    try {
+        await db.collection("events").add({
+            title: document.getElementById("eventTitle").value.trim(),
+            category: document.getElementById("eventCategory").value,
+            date: document.getElementById("eventDate").value,
+            time: document.getElementById("eventTime").value.trim(),
+            location: document.getElementById("eventLocation").value.trim(),
+            price: Number(document.getElementById("eventPrice").value),
+            image: document.getElementById("eventImage").value.trim(),
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        status.style.color = "green";
+        status.textContent = "Event added successfully!";
+        this.reset();
+        await loadEvents();
+    } catch (error) {
+        status.style.color = "#d33";
+        status.textContent = "Could not add event: " + error.message;
+    } finally {
+        button.disabled = false;
+    }
+});
+
+async function deleteEvent(id) {
+    if (!currentAdmin) return;
+    if (!confirm("Are you sure you want to delete this event?")) return;
+
+    try {
+        await db.collection("events").doc(id).delete();
+        alert("Event deleted successfully.");
+        await loadEvents();
+    } catch (error) {
+        alert("Could not delete event: " + error.message);
+    }
+}
+
+async function loadRegistrations() {
+    const list = document.getElementById("registrationList");
+    list.textContent = "Loading registrations...";
+
+    try {
+        const snapshot = await db.collection("registrations").get();
+        document.getElementById("registrationCount").textContent = snapshot.size;
+        list.replaceChildren();
+
+        if (snapshot.empty) {
+            list.textContent = "No registrations found.";
+            return;
+        }
+
+        snapshot.forEach(doc => {
+            const data = doc.data();
+            const card = document.createElement("div");
+            card.className = "registration";
+
+            const heading = document.createElement("strong");
+            heading.textContent = data.name || data.fullName || "Participant";
+            card.appendChild(heading);
+
+            Object.entries(data).forEach(([key, value]) => {
+                if (["userId", "createdAt", "name", "fullName"].includes(key)) return;
+
+                const p = document.createElement("p");
+                const label = key.replace(/([A-Z])/g, " $1");
+                p.textContent = label + ": " +
+                    (value && typeof value.toDate === "function"
+                        ? value.toDate().toLocaleString()
+                        : String(value ?? ""));
+                card.appendChild(p);
+            });
+
+            if (data.createdAt && typeof data.createdAt.toDate === "function") {
+                const date = document.createElement("p");
+                date.textContent = "Registered: " + data.createdAt.toDate().toLocaleString();
+                card.appendChild(date);
+            }
+
+            list.appendChild(card);
+        });
+    } catch (error) {
+        list.textContent = "Could not load registrations: " + error.message;
+    }
+}
+
+async function logoutAdmin() {
+    await auth.signOut();
+    currentAdmin = false;
+    app.style.display = "none";
+    loginSection.style.display = "block";
+    document.getElementById("password").value = "";
+    message.textContent = "";
+}
+
+auth.onAuthStateChanged(user => {
+    verifyAdmin(user);
+});
+</script>
+
+</body>
+</html>
